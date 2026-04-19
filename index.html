@@ -579,7 +579,7 @@ footer p{font-size:.78rem;color:var(--m)}
       </div>
       <div class="cvb"><div class="cvbt">Technical Skills</div>
         <div class="chips">
-          <span class="chip">Polymer synthesis</span><span class="chip">Nanoparticle formulation</span><span class="chip">NIR-II fluorescence imaging</span><span class="chip">Photoacoustic imaging</span><span class="chip">In vivo mouse imaging</span><span class="chip">DLS &amp; TEM</span><span class="chip">UV-Vis-NIR spectroscopy</span><span class="chip">Electrochemistry</span><span class="chip">Python / data analysis</span><span class="chip">Schlenk technique</span><span class="chip">HPLC / GPC</span>
+          <span class="chip">Polymer synthesis</span><span class="chip">Nanoparticle formulation</span><span class="chip">NIR-II fluorescence imaging</span><span class="chip">In vivo mouse imaging</span><span class="chip">DLS &amp; TEM</span><span class="chip">UV-Vis-NIR spectroscopy</span><span class="chip">Electrochemistry</span><span class="chip">Python / data analysis</span><span class="chip">Schlenk technique</span><span class="chip">HPLC / GPC</span>
         </div>
       </div>
     </div>
@@ -598,16 +598,16 @@ footer p{font-size:.78rem;color:var(--m)}
       <div class="clinks">
         <a href="mailto:ni@ttu.edu" class="clink"><div class="cico">✉</div><div style="flex:1"><div class="clbl">Email</div><div class="cval">ni@ttu.edu</div></div><div class="carr">→</div></a>
         <a href="https://scholar.google.com/citations?user=nO1sUjMAAAAJ&hl=en" target="_blank" class="clink"><div class="cico">📚</div><div style="flex:1"><div class="clbl">Google Scholar</div><div class="cval">Nikita Gill · Publications</div></div><div class="carr">↗</div></a>
-        <a href="https://www.linkedin.com/in/nikita-gill-08b230218/" target="_blank" class="clink"><div class="cico">💼</div><div style="flex:1"><div class="clbl">LinkedIn</div><div class="cval">nikita-gill-08b230218</div></div><div class="carr">↗</div></a>
+        <a href="https://www.linkedin.com/in/nikita-gill-08b230218/" target="_blank" class="clink"><div class="cico">💼</div><div style="flex:1"><div class="clbl">LinkedIn</div><div class="cval">Nikita Gill</div></div><div class="carr">↗</div></a>
         <a href="https://www.depts.ttu.edu/chemistry/Research/Tropp/" target="_blank" class="clink"><div class="cico">🔬</div><div style="flex:1"><div class="clbl">Lab Website</div><div class="cval">Tropp Lab · TTU Chemistry</div></div><div class="carr">↗</div></a>
       </div>
     </div>
-    <div class="cf">
-      <div><label>Your Name</label><input type="text" placeholder="Jane Smith"></div>
-      <div><label>Email</label><input type="email" placeholder="jane@university.edu"></div>
-      <div><label>Message</label><textarea rows="5" placeholder="Hi Nikita, I'd love to discuss..."></textarea></div>
-      <button class="btn bp" style="width:100%;justify-content:center;cursor:pointer" onclick="alert('Connect to Formspree or Netlify Forms when deploying!')">Send Message →</button>
-    </div>
+    <form action="https://formspree.io/f/mojywpvk" method="POST" class="cf">
+      <div><label for="name">Your Name</label><input type="text" id="name" name="name" placeholder="Jane Smith" required></div>
+      <div><label for="email">Email</label><input type="email" id="email" name="email" placeholder="jane@university.edu" required></div>
+      <div><label for="message">Message</label><textarea id="message" name="message" rows="5" placeholder="Hi Nikita, I'd love to discuss..." required></textarea></div>
+      <button type="submit" class="btn bp" style="width:100%;justify-content:center;cursor:pointer">Send Message →</button>
+    </form>
   </div>
 </section>
 
