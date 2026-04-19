@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nikita Gill — NIR-II Bioimaging · Texas Tech</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#03030a;--ink2:#08081a;--ink3:#0f0f22;
+  --g:rgba(255,255,255,0.04);--g2:rgba(255,255,255,0.08);
+  --b:rgba(255,255,255,0.07);--b2:rgba(255,255,255,0.14);
+  --t:#eeeef8;--m:rgba(238,238,248,0.45);--m2:rgba(238,238,248,0.68);
+  --nir:#00ffcc;--nir2:rgba(0,255,204,0.10);--nir3:rgba(0,255,204,0.22);
+  --pur:#b06cff;--pur2:rgba(176,108,255,0.12);
+  --red:#ff4d7a;--gold:#ffd166;
+  --serif:'Instrument Serif',Georgia,serif;
+  --sans:'DM Sans',system-ui,sans-serif;
+  --mono:'Space Mono',monospace;
+  --expo:cubic-bezier(0.16,1,0.3,1);
+  --back:cubic-bezier(0.34,1.56,0.64,1);
+}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--t);font-family:var(--sans);overflow-x:hidden;cursor:none}
+
+/* ── CUSTOM CURSOR (hidden, replaced by anime char) ── */
+.cursor-dot{position:fixed;z-index:8000;pointer-events:none;width:6px;height:6px;border-radius:50%;background:var(--nir);transform:translate(-50%,-50%);transition:opacity .3s;mix-blend-mode:difference}
+
+/* ── ANIME COMPANION (follows cursor) ── */
+#companion{
+  position:fixed;z-index:7999;pointer-events:none;
+  width:110px;height:130px;
+  transition:left .08s linear, top .08s linear;
+  transform:translate(-50%,-110%);
+  filter:drop-shadow(0 8px 20px rgba(0,255,204,0.3));
+}
+#companion svg{width:100%;height:100%}
+#companion .speech{
+  position:absolute;top:-38px;left:50%;transform:translateX(-40%);
+  background:rgba(10,10,30,0.92);border:1px solid var(--nir3);
+  border-radius:12px;padding:5px 10px;
+  font-size:9px;font-family:var(--mono);color:var(--nir);
+  white-space:nowrap;opacity:0;transition:opacity .3s;
+  pointer-events:none;
+}
+#companion .speech::after{content:'';position:absolute;bottom:-6px;left:40%;border:3px solid transparent;border-top-color:var(--nir3)}
+#companion.talking .speech{opacity:1}
+
+/* state classes toggle companion animation */
+#companion.idle svg .arm-r{animation:armIdle 2s ease-in-out infinite}
+#companion.working svg .arm-r{animation:armWork 0.4s ease-in-out infinite alternate}
+#companion.excited svg{animation:excitedBounce .4s var(--back) infinite alternate}
+@keyframes armIdle{0%,100%{transform:rotate(0deg)}50%{transform:rotate(8deg)}}
+@keyframes armWork{from{transform:rotate(-20deg)}to{transform:rotate(20deg)}}
+@keyframes excitedBounce{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+
+/* eye follow cursor */
+#eye-l-pupil,#eye-r-pupil{transition:transform .12s ease-out}
+
+/* ── NOISE ── */
+body::before{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");opacity:.028}
+
+/* ── AMBIENT ── */
+.amb{position:fixed;border-radius:50%;filter:blur(130px);pointer-events:none;z-index:0;animation:ambD ease-in-out infinite alternate}
+.a1{width:800px;height:800px;background:radial-gradient(circle,rgba(0,255,204,.055),transparent 70%);top:-300px;right:-200px;animation-duration:22s}
+.a2{width:600px;height:600px;background:radial-gradient(circle,rgba(176,108,255,.06),transparent 70%);bottom:-150px;left:-150px;animation-duration:17s;animation-delay:-8s}
+.a3{width:400px;height:400px;background:radial-gradient(circle,rgba(255,77,122,.04),transparent 70%);top:50%;left:50%;animation-duration:13s;animation-delay:-5s}
+@keyframes ambD{0%{transform:translate(0,0) scale(1)}100%{transform:translate(50px,-60px) scale(1.12)}}
+
+/* ── NAV ── */
+nav{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:500;
+  background:rgba(3,3,10,.82);backdrop-filter:blur(30px) saturate(200%);
+  border:1px solid var(--b2);border-radius:100px;
+  padding:0 6px;display:flex;align-items:center;height:50px;gap:2px;
+  box-shadow:0 10px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05)}
+.nl{font-family:var(--serif);font-style:italic;font-size:1.05rem;color:var(--t);
+  padding:0 18px 0 12px;border-right:1px solid var(--b);margin-right:4px;white-space:nowrap}
+nav a{font-size:.74rem;font-weight:500;letter-spacing:.05em;color:var(--m);
+  text-decoration:none;padding:8px 14px;border-radius:100px;transition:color .2s,background .2s;white-space:nowrap}
+nav a:hover{color:var(--t);background:var(--g2)}
+.ncta{background:var(--nir)!important;color:var(--ink)!important;font-weight:700!important;margin-left:4px}
+.ncta:hover{background:#00ffee!important}
+
+/* ── 3D HERO ── */
+.hero{
+  position:relative;z-index:10;
+  min-height:100vh;
+  display:grid;place-items:center;
+  padding:7rem 4rem 4rem;
+  perspective:1200px;
+  overflow:hidden;
+}
+.hero-3d-layer{
+  transform-style:preserve-3d;
+  transition:transform .08s linear;
+  text-align:center;
+  will-change:transform;
+}
+/* depth layers */
+.layer-back{transform:translateZ(-80px) scale(1.07)}
+.layer-mid{transform:translateZ(0px)}
+.layer-front{transform:translateZ(60px)}
+
+.hero-tag{display:inline-flex;align-items:center;gap:8px;font-size:.72rem;font-weight:500;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--nir);
+  border:1px solid var(--nir3);background:var(--nir2);padding:6px 18px;border-radius:100px;
+  margin-bottom:2rem;animation:fadeUp .8s var(--expo) both}
+.htdot{width:6px;height:6px;border-radius:50%;background:var(--nir);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.2;transform:scale(.5)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+
+.hero-title{
+  font-family:var(--serif);
+  font-size:clamp(3.5rem,10vw,9.5rem);
+  line-height:.88;letter-spacing:-.03em;
+  margin-bottom:1rem;
+  animation:fadeUp .9s var(--expo) .1s both;
+}
+.hero-title em{font-style:italic;
+  background:linear-gradient(135deg,var(--nir) 0%,var(--pur) 60%,var(--nir) 100%);
+  background-size:200% auto;
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:shimmer 4s linear infinite}
+@keyframes shimmer{to{background-position:200% center}}
+
+.hero-sub{font-size:1.1rem;color:var(--m2);max-width:540px;margin:0 auto 2.5rem;
+  line-height:1.85;animation:fadeUp .9s var(--expo) .18s both}
+
+.hero-btns{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap;animation:fadeUp .9s var(--expo) .26s both}
+.btn{font-family:var(--sans);font-size:.88rem;font-weight:500;padding:13px 28px;
+  border-radius:100px;text-decoration:none;border:none;cursor:none;
+  transition:all .25s var(--expo);display:inline-flex;align-items:center;gap:8px}
+.bp{background:var(--nir);color:var(--ink);font-weight:700}
+.bp:hover{background:#00ffee;transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,255,204,.3)}
+.bg{background:var(--g2);color:var(--t);border:1px solid var(--b2)}
+.bg:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+
+/* floating particles in hero */
+.hparticle{position:absolute;border-radius:50%;pointer-events:none;animation:hpFloat ease-in-out infinite alternate}
+@keyframes hpFloat{0%{transform:translate(0,0) scale(1);opacity:.8}100%{transform:translate(var(--dx,15px),var(--dy,-20px)) scale(1.5);opacity:.2}}
+
+/* scroll cue */
+.scroll-hint{position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  color:var(--m);font-size:.68rem;letter-spacing:.15em;text-transform:uppercase;
+  animation:fadeUp 1s var(--expo) .8s both;z-index:5}
+.sline{width:1px;height:48px;background:linear-gradient(var(--nir),transparent);animation:sAnim 2s ease-in-out infinite}
+@keyframes sAnim{0%{opacity:0;transform:scaleY(0);transform-origin:top}50%{opacity:1}100%{opacity:0;transform:scaleY(1);transform-origin:bottom}}
+
+/* ── TICKER ── */
+.ticker-wrap{position:relative;z-index:10;height:50px;display:flex;align-items:center;
+  overflow:hidden;border-top:1px solid var(--b);border-bottom:1px solid var(--b);background:var(--g)}
+.ticker{display:flex;white-space:nowrap;animation:tick 36s linear infinite}
+.ti{display:inline-flex;align-items:center;gap:1.5rem;padding:0 2.5rem;
+  font-size:.74rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--m2);
+  border-right:1px solid var(--b)}
+.ti b{color:var(--nir);font-family:var(--mono);font-weight:400}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ── SECTIONS ── */
+.sec{position:relative;z-index:10;padding:8rem 5rem;max-width:1200px;margin:0 auto}
+.lbl{font-size:.68rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--nir);margin-bottom:1rem}
+.sh{font-family:var(--serif);font-size:clamp(2rem,4vw,3.8rem);line-height:1.0;letter-spacing:-.025em;margin-bottom:1.5rem}
+.sh em{font-style:italic;color:var(--m2)}
+.lead{font-size:1.05rem;color:var(--m2);max-width:540px;line-height:1.85}
+.sdiv{border:none;border-top:1px solid var(--b);margin:0 5rem}
+
+/* ── ABOUT ── */
+.about-grid{display:grid;grid-template-columns:1.3fr .7fr;gap:5rem;align-items:start;margin-top:3.5rem}
+.about-body p{color:var(--m2);line-height:1.9;margin-bottom:1rem}
+.about-body strong{color:var(--t);font-weight:500}
+.fact-stack{display:flex;flex-direction:column;gap:.85rem}
+.fcard{background:var(--g);border:1px solid var(--b);border-radius:16px;padding:1.4rem;transition:all .3s var(--expo)}
+.fcard:hover{background:var(--g2);border-color:var(--b2);transform:translateX(-4px)}
+.fn{font-family:var(--serif);font-style:italic;font-size:2rem;color:var(--nir);line-height:1}
+.fl{font-size:.72rem;color:var(--m);margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
+.award-list{margin-top:1.5rem;display:flex;flex-direction:column;gap:.5rem}
+.arow{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--g);border:1px solid var(--b);border-radius:10px;font-size:.84rem;color:var(--m2);transition:all .25s}
+.arow:hover{border-color:var(--nir3);color:var(--t);transform:translateX(4px)}
+.arow::before{content:'◆';font-size:7px;color:var(--nir);flex-shrink:0}
+
+/* ── ANIMATED SCENE ── */
+.scene-section{position:relative;z-index:10;padding:8rem 5rem;max-width:1400px;margin:0 auto}
+.scene-header{margin-bottom:3rem}
+.scene-canvas-wrap{
+  position:relative;border-radius:28px;overflow:hidden;
+  border:1px solid var(--b2);background:var(--ink2);
+  box-shadow:0 30px 80px rgba(0,0,0,.5);
+}
+#sceneCanvas{display:block;width:100%;height:500px}
+.scene-caption{
+  display:flex;align-items:center;gap:1.5rem;
+  padding:1.25rem 2rem;border-top:1px solid var(--b);
+  background:var(--g);
+}
+.scene-step-dots{display:flex;gap:8px}
+.scene-dot{width:8px;height:8px;border-radius:50%;background:var(--b2);cursor:none;transition:all .3s}
+.scene-dot.active{background:var(--nir);box-shadow:0 0 8px var(--nir)}
+.scene-step-label{font-size:.82rem;color:var(--m2);font-family:var(--mono);flex:1}
+.scene-btns{display:flex;gap:.5rem}
+.scene-btn{font-size:.76rem;padding:6px 16px;border-radius:100px;border:1px solid var(--b2);
+  background:var(--g2);color:var(--m2);cursor:pointer;transition:all .2s;font-family:var(--mono)}
+.scene-btn:hover{border-color:var(--nir);color:var(--nir)}
+
+/* ── RESEARCH ── */
+.r-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--b);border-radius:20px;overflow:hidden;margin-top:3rem}
+.rc{background:var(--ink);padding:2rem;transition:background .3s;position:relative;overflow:hidden}
+.rc::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,255,204,.04),transparent);opacity:0;transition:opacity .3s}
+.rc:hover{background:var(--ink2)}
+.rc:hover::after{opacity:1}
+.rn{font-family:var(--mono);font-size:.68rem;color:var(--m);margin-bottom:1rem;letter-spacing:.08em}
+.rt{font-family:var(--serif);font-size:1.12rem;margin-bottom:.6rem;line-height:1.3}
+.rb{font-size:.84rem;color:var(--m2);line-height:1.75}
+
+/* ── PUBS ── */
+.pub-list{display:flex;flex-direction:column;gap:1px;background:var(--b);border-radius:20px;overflow:hidden;margin-top:3rem}
+.prow{background:var(--ink);padding:1.75rem 2rem;display:grid;grid-template-columns:auto 1fr auto;gap:2rem;align-items:start;transition:background .2s}
+.prow:hover{background:var(--ink2)}
+.pyr{font-family:var(--mono);font-size:.76rem;color:var(--nir);padding-top:2px}
+.pt{font-size:.95rem;font-weight:500;margin-bottom:5px;line-height:1.5}
+.pa{font-size:.8rem;color:var(--m);margin-bottom:3px}
+.pa strong{color:var(--m2);font-weight:500}
+.pj{font-size:.8rem;color:var(--m);font-style:italic}
+.pbadge{font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:4px 12px;border-radius:100px;background:var(--nir2);color:var(--nir);border:1px solid var(--nir3);white-space:nowrap;align-self:center}
+
+/* ── CV ── */
+.cv-grid{display:grid;grid-template-columns:1fr 1fr;gap:5rem;margin-top:3rem}
+.cvb{margin-bottom:2.5rem}
+.cvbt{font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--m);margin-bottom:1.25rem;padding-bottom:.75rem;border-bottom:1px solid var(--b)}
+.cve{margin-bottom:1.4rem;padding-left:1rem;border-left:1.5px solid var(--b);transition:border-color .2s}
+.cve:hover{border-color:var(--nir)}
+.cvet{font-size:.93rem;font-weight:500}
+.cves{font-size:.8rem;color:var(--m2);margin-top:2px}
+.cved{font-size:.72rem;color:var(--nir);font-family:var(--mono);margin-top:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:1rem}
+.chip{font-size:.73rem;padding:5px 13px;border-radius:100px;background:var(--g2);border:1px solid var(--b);color:var(--m2);transition:border-color .2s,color .2s}
+.chip:hover{border-color:var(--nir);color:var(--nir)}
+
+/* ── CONTACT ── */
+.con-grid{display:grid;grid-template-columns:1fr 1fr;gap:5rem;margin-top:3rem;align-items:start}
+.clinks{display:flex;flex-direction:column;gap:.75rem}
+.clink{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--g);border:1px solid var(--b);border-radius:14px;text-decoration:none;color:var(--t);font-size:.9rem;transition:all .25s var(--expo)}
+.clink:hover{background:var(--g2);border-color:var(--b2);transform:translateX(5px)}
+.cico{width:36px;height:36px;border-radius:10px;background:var(--g2);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.clbl{font-size:.7rem;color:var(--m);margin-bottom:1px;letter-spacing:.04em}
+.cval{font-size:.88rem;font-weight:500}
+.carr{color:var(--m);font-size:14px;transition:transform .2s,color .2s}
+.clink:hover .carr{transform:translateX(3px);color:var(--nir)}
+.cf{display:flex;flex-direction:column;gap:1rem}
+.cf label{display:block;font-size:.72rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--m);margin-bottom:6px}
+.cf input,.cf textarea{width:100%;background:var(--g);border:1px solid var(--b);border-radius:12px;padding:13px 18px;color:var(--t);font-family:var(--sans);font-size:.9rem;outline:none;transition:border-color .25s,background .25s;resize:vertical}
+.cf input:focus,.cf textarea:focus{border-color:rgba(0,255,204,.5);background:var(--g2)}
+.cf input::placeholder,.cf textarea::placeholder{color:var(--m)}
+
+footer{position:relative;z-index:10;border-top:1px solid var(--b);padding:2.5rem 5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+footer p{font-size:.78rem;color:var(--m)}
+.fbadge{display:flex;align-items:center;gap:8px;font-size:.72rem;color:var(--m);border:1px solid var(--b);border-radius:100px;padding:6px 14px}
+.fbdot{width:6px;height:6px;border-radius:50%;background:var(--nir);animation:pulse 2s ease-in-out infinite}
+
+.rev{opacity:0;transform:translateY(28px) scale(.99);transition:opacity .7s var(--expo),transform .7s var(--expo)}
+.rev.in{opacity:1;transform:none}
+
+.confetti-piece{position:fixed;pointer-events:none;z-index:9000;border-radius:2px;animation:cFall linear forwards}
+@keyframes cFall{0%{transform:translateY(-10px) rotate(0);opacity:1}100%{transform:translateY(100vh) rotate(720deg);opacity:0}}
+
+@media(max-width:900px){
+  .about-grid,.r-grid,.cv-grid,.con-grid{grid-template-columns:1fr!important}
+  .prow{grid-template-columns:1fr;gap:.75rem}
+  .sec,.scene-section{padding:5rem 1.5rem}
+  .sdiv{margin:0 1.5rem}
+  footer{padding:2rem 1.5rem;flex-direction:column}
+  #companion{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- CURSOR DOT -->
+<div class="cursor-dot" id="curDot"></div>
+
+<!-- ANIME COMPANION -->
+<div id="companion" class="idle">
+  <div class="speech" id="speech">Synthesizing CPNs! ✨</div>
+  <svg viewBox="0 0 110 130" xmlns="http://www.w3.org/2000/svg" overflow="visible">
+    <defs>
+      <radialGradient id="cSkin" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#f5c5a3"/><stop offset="100%" stop-color="#e8a882"/></radialGradient>
+      <radialGradient id="cHair" cx="50%" cy="20%" r="70%"><stop offset="0%" stop-color="#2a1a0e"/><stop offset="100%" stop-color="#140c05"/></radialGradient>
+      <radialGradient id="cCoat" cx="40%" cy="30%" r="60%"><stop offset="0%" stop-color="#d8e8f8"/><stop offset="100%" stop-color="#b8cce0"/></radialGradient>
+      <radialGradient id="cFlask" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#00ffcc" stop-opacity=".9"/><stop offset="100%" stop-color="#00aa88" stop-opacity=".7"/></radialGradient>
+      <filter id="cGlow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="cGlow2"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+
+    <!-- LAB COAT BODY -->
+    <path d="M28 75 Q20 100 18 125 L92 125 Q90 100 82 75 Q66 68 55 67 Q44 68 28 75Z" fill="url(#cCoat)"/>
+    <path d="M28 75 Q17 85 15 108 L28 108 Q30 90 36 78Z" fill="#a8bcd0"/>
+    <path d="M82 75 Q93 85 95 108 L82 108 Q80 90 74 78Z" fill="#a8bcd0"/>
+    <!-- coat lapels -->
+    <path d="M44 77 L51 95 L55 92 L59 95 L66 77" fill="white" opacity=".7"/>
+    <!-- Left arm (normal) -->
+    <path class="arm-l" d="M28 77 Q14 92 12 112 L24 115 Q27 98 36 82Z" fill="url(#cCoat)" style="transform-origin:28px 77px"/>
+    <!-- Left hand -->
+    <ellipse cx="17" cy="117" rx="8" ry="6" fill="url(#cSkin)"/>
+    <!-- Right arm (working!) -->
+    <g class="arm-r" style="transform-origin:82px 77px">
+      <path d="M82 77 Q96 92 98 112 L86 115 Q83 98 74 82Z" fill="url(#cCoat)"/>
+      <!-- Right hand holding glowing flask -->
+      <ellipse cx="93" cy="117" rx="8" ry="6" fill="url(#cSkin)"/>
+      <!-- Flask -->
+      <rect x="96" y="94" width="7" height="16" rx="2" fill="rgba(200,230,255,0.75)" stroke="rgba(0,255,204,0.6)" stroke-width="1.2"/>
+      <ellipse cx="99" cy="110" rx="9" ry="11" fill="url(#cFlask)" filter="url(#cGlow)"/>
+      <!-- glow ring around flask -->
+      <circle cx="99" cy="108" r="14" fill="none" stroke="rgba(0,255,204,0.25)" stroke-width="1"/>
+      <text x="99" y="112" text-anchor="middle" font-size="5" fill="#00ffcc" font-family="monospace" filter="url(#cGlow)">NIR</text>
+    </g>
+
+    <!-- NECK -->
+    <rect x="49" y="57" width="13" height="14" rx="5" fill="url(#cSkin)"/>
+
+    <!-- HEAD -->
+    <ellipse cx="55" cy="42" rx="30" ry="34" fill="url(#cSkin)"/>
+
+    <!-- LONG DARK HAIR (back layer) -->
+    <path d="M27 35 Q20 55 20 90 Q26 98 33 92 Q25 65 38 45Z" fill="url(#cHair)" opacity=".95"/>
+    <path d="M83 35 Q90 55 90 90 Q84 98 77 92 Q85 65 72 45Z" fill="url(#cHair)" opacity=".95"/>
+    <!-- hair top -->
+    <path d="M26 32 Q30 5 55 4 Q80 5 84 32 Q68 16 55 15 Q42 16 26 32Z" fill="url(#cHair)"/>
+    <!-- hair highlight -->
+    <path d="M38 12 Q50 7 62 10" stroke="#5a3020" stroke-width="1.5" fill="none" opacity=".5"/>
+
+    <!-- EYES -->
+    <g id="eye-group-l" style="transform-origin:42px 40px">
+      <ellipse cx="42" cy="40" rx="9" ry="11" fill="#1a1030"/>
+      <ellipse cx="42" cy="40" rx="6" ry="8" fill="#2d1a6e"/>
+      <circle id="eye-l-pupil" cx="39" cy="37" r="3" fill="white" opacity=".95"/>
+      <circle cx="45" cy="43" r="1.5" fill="white" opacity=".5"/>
+      <!-- lashes -->
+      <path d="M33 35 Q35 31 38 34" stroke="#111" stroke-width="1.2" fill="none"/>
+      <path d="M51 35 Q49 31 46 34" stroke="#111" stroke-width="1.2" fill="none"/>
+    </g>
+    <g class="eye-l" style="transform-origin:42px 40px">
+      <ellipse cx="42" cy="40" rx="9" ry="11" fill="none" stroke="transparent" stroke-width="4"/>
+    </g>
+
+    <g id="eye-group-r" style="transform-origin:68px 40px">
+      <ellipse cx="68" cy="40" rx="9" ry="11" fill="#1a1030"/>
+      <ellipse cx="68" cy="40" rx="6" ry="8" fill="#2d1a6e"/>
+      <circle id="eye-r-pupil" cx="65" cy="37" r="3" fill="white" opacity=".95"/>
+      <circle cx="71" cy="43" r="1.5" fill="white" opacity=".5"/>
+      <path d="M59 35 Q61 31 64 34" stroke="#111" stroke-width="1.2" fill="none"/>
+      <path d="M77 35 Q75 31 72 34" stroke="#111" stroke-width="1.2" fill="none"/>
+    </g>
+
+    <!-- BLINK overlay (animates shut) -->
+    <g id="blink-l">
+      <ellipse cx="42" cy="40" rx="9" ry="0" fill="url(#cSkin)" id="blink-el"/>
+    </g>
+    <g id="blink-r">
+      <ellipse cx="68" cy="40" rx="9" ry="0" fill="url(#cSkin)" id="blink-er"/>
+    </g>
+
+    <!-- GLASSES (signature!) -->
+    <rect x="30" y="34" width="22" height="15" rx="5" fill="none" stroke="#1a1010" stroke-width="1.8"/>
+    <rect x="58" y="34" width="22" height="15" rx="5" fill="none" stroke="#1a1010" stroke-width="1.8"/>
+    <line x1="52" y1="41" x2="58" y2="41" stroke="#1a1010" stroke-width="1.8"/>
+    <line x1="30" y1="41" x2="22" y2="37" stroke="#1a1010" stroke-width="1.8"/>
+    <line x1="80" y1="41" x2="88" y2="37" stroke="#1a1010" stroke-width="1.8"/>
+    <!-- lens shine -->
+    <path d="M33 37 Q37 35 40 37" stroke="white" stroke-width="1" fill="none" opacity=".5"/>
+    <path d="M61 37 Q65 35 68 37" stroke="white" stroke-width="1" fill="none" opacity=".5"/>
+
+    <!-- EYEBROWS -->
+    <path d="M30 29 Q41 25 51 29" stroke="#2a1a0e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M59 29 Q69 25 80 29" stroke="#2a1a0e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+
+    <!-- NOSE -->
+    <path d="M53 52 Q55 57 57 52" stroke="#c8906a" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+
+    <!-- SMILE -->
+    <path d="M44 62 Q55 72 66 62" stroke="#c8756a" stroke-width="2" fill="none" stroke-linecap="round" id="companion-mouth"/>
+
+    <!-- BLUSH -->
+    <ellipse cx="28" cy="56" rx="9" ry="5" fill="#ff9090" opacity=".25"/>
+    <ellipse cx="82" cy="56" rx="9" ry="5" fill="#ff9090" opacity=".25"/>
+
+    <!-- NIR glow particles floating around companion -->
+    <circle cx="105" cy="30" r="3" fill="#00ffcc" opacity=".7" filter="url(#cGlow)">
+      <animateTransform attributeName="transform" type="translate" values="0,0;5,-8;-3,-5;0,0" dur="3s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="5" cy="50" r="2" fill="#b06cff" opacity=".6" filter="url(#cGlow)">
+      <animateTransform attributeName="transform" type="translate" values="0,0;-6,-10;4,-6;0,0" dur="4s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="102" cy="80" r="2.5" fill="#00ffcc" opacity=".5" filter="url(#cGlow)">
+      <animateTransform attributeName="transform" type="translate" values="0,0;8,-5;2,-12;0,0" dur="2.5s" repeatCount="indefinite"/>
+    </circle>
+  </svg>
+</div>
+
+<!-- AMBIENT -->
+<div class="amb a1"></div>
+<div class="amb a2"></div>
+<div class="amb a3"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nl">Nikita Gill</div>
+  <a href="#about">About</a>
+  <a href="#scene">Research Story</a>
+  <a href="#research">Focus</a>
+  <a href="#publications">Papers</a>
+  <a href="#cv">CV</a>
+  <a href="#contact" class="ncta">Contact →</a>
+</nav>
+
+<!-- ── HERO ── -->
+<section class="hero" id="hero">
+  <!-- depth bg particles -->
+  <div class="layer-back" style="position:absolute;inset:0;pointer-events:none">
+    <div class="hparticle" style="width:6px;height:6px;background:#00ffcc;top:20%;left:8%;--dx:20px;--dy:-25px;animation-duration:4s;border-radius:50%"></div>
+    <div class="hparticle" style="width:4px;height:4px;background:#b06cff;top:70%;right:12%;--dx:-15px;--dy:-18px;animation-duration:5s;animation-delay:-2s;border-radius:50%"></div>
+    <div class="hparticle" style="width:5px;height:5px;background:#ff4d7a;top:40%;right:8%;--dx:12px;--dy:18px;animation-duration:3.5s;animation-delay:-1s;border-radius:50%"></div>
+    <div class="hparticle" style="width:3px;height:3px;background:#ffd166;bottom:30%;left:12%;--dx:-10px;--dy:-15px;animation-duration:4.5s;animation-delay:-.5s;border-radius:50%"></div>
+    <div class="hparticle" style="width:5px;height:5px;background:#00ffcc;bottom:20%;right:20%;--dx:15px;--dy:-12px;animation-duration:3s;animation-delay:-3s;border-radius:50%"></div>
+  </div>
+
+  <div class="hero-3d-layer layer-mid" id="hero3d">
+    <div class="hero-tag"><div class="htdot"></div>PhD Candidate · Tropp Lab · Texas Tech · Since Aug 2023</div>
+    <h1 class="hero-title">Nikita<br><em>Gill</em></h1>
+    <p class="hero-sub">Engineering conjugated polymer nanoparticles that illuminate cancer in the NIR-II window — where light goes deeper, and biology becomes visible.</p>
+    <div class="hero-btns">
+      <a href="#scene" class="btn bp">Watch the Research Story ▶</a>
+      <a href="#publications" class="btn bg">Publications</a>
+      <a href="https://scholar.google.com/citations?user=nO1sUjMAAAAJ&hl=en" target="_blank" class="btn bg">Scholar ↗</a>
+    </div>
+  </div>
+
+  <div class="scroll-hint">
+    <div class="sline"></div>
+    scroll
+  </div>
+</section>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker">
+    <div class="ti">NIR-II Window <b>1000–1700nm</b></div>
+    <div class="ti">Texas Tech University <b>Chemistry</b></div>
+    <div class="ti">Advanced Optical Materials <b>2025</b></div>
+    <div class="ti">Best Poster Award <b>🏆</b></div>
+    <div class="ti">J. Mater. Chem. B <b>2025</b></div>
+    <div class="ti">Tropp Lab <b>TTU</b></div>
+    <div class="ti">Adv. Healthcare Materials <b>2024</b></div>
+    <div class="ti">Ginny Shen Lin Scholarship <b>🎓</b></div>
+    <div class="ti">Ming Sun Research Award <b>🔬</b></div>
+    <div class="ti">NIR-II Window <b>1000–1700nm</b></div>
+    <div class="ti">Texas Tech University <b>Chemistry</b></div>
+    <div class="ti">Advanced Optical Materials <b>2025</b></div>
+    <div class="ti">Best Poster Award <b>🏆</b></div>
+    <div class="ti">J. Mater. Chem. B <b>2025</b></div>
+    <div class="ti">Tropp Lab <b>TTU</b></div>
+    <div class="ti">Adv. Healthcare Materials <b>2024</b></div>
+    <div class="ti">Ginny Shen Lin Scholarship <b>🎓</b></div>
+    <div class="ti">Ming Sun Research Award <b>🔬</b></div>
+  </div>
+</div>
+
+<!-- ABOUT -->
+<section class="sec" id="about">
+  <div class="lbl">About Me</div>
+  <div class="about-grid rev">
+    <div class="about-body">
+      <h2 class="sh">Chemist.<br><em>Bioimager.</em><br>Problem-solver.</h2>
+      <p>I'm a <strong>2nd-year PhD student</strong> in the Department of Chemistry &amp; Biochemistry at <strong>Texas Tech University</strong>, working under Prof. <strong>Joshua Tropp</strong>. I started my PhD journey in <strong>August 2023</strong>.</p>
+      <p>My work sits at the intersection of materials chemistry, photophysics, and biomedical imaging — designing <strong>conjugated polymer nanoparticles (CPNs)</strong> with tunable NIR-II emission to enable deep-tissue cancer imaging.</p>
+      <p>Outside the lab I love hiking, traveling (Japan!), and making science feel exciting for everyone around me.</p>
+      <div class="award-list">
+        <div class="arow">🏆 Best Poster — Cross-Disciplinary Award · Texas Tech University</div>
+        <div class="arow">🎓 Ginny Shen Lin Endowed Scholarship · TTU</div>
+        <div class="arow">🔬 Ming Sun Family Graduate Research Award · TTU</div>
+      </div>
+    </div>
+    <div class="fact-stack">
+      <div class="fcard"><div class="fn">NIR-II</div><div class="fl">Optical window · 1000–1700 nm</div></div>
+      <div class="fcard"><div class="fn" style="font-size:1.6rem">2nd Year</div><div class="fl">PhD · Since Aug 2023</div></div>
+      <div class="fcard"><div class="fn">3×</div><div class="fl">Awards &amp; Scholarships</div></div>
+    </div>
+  </div>
+</section>
+
+<hr class="sdiv">
+
+<!-- ── ANIMATED RESEARCH SCENE ── -->
+<section class="scene-section" id="scene">
+  <div class="scene-header rev">
+    <div class="lbl">Research in Motion</div>
+    <h2 class="sh">Watch the science<br><em>come alive.</em></h2>
+    <p class="lead">An animated story of how conjugated polymer nanoparticles are made, deployed, and light up cancer tissue in the NIR-II window.</p>
+  </div>
+  <div class="scene-canvas-wrap rev">
+    <canvas id="sceneCanvas"></canvas>
+    <div class="scene-caption">
+      <div class="scene-step-dots" id="stepDots"></div>
+      <div class="scene-step-label" id="stepLabel">Step 1 of 5 — Polymer Synthesis</div>
+      <div class="scene-btns">
+        <button class="scene-btn" onclick="prevScene()">← Prev</button>
+        <button class="scene-btn" onclick="togglePause()" id="pauseBtn">⏸ Pause</button>
+        <button class="scene-btn" onclick="nextScene()">Next →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="sdiv">
+
+<!-- RESEARCH -->
+<section class="sec" id="research">
+  <div class="lbl">Research Focus</div>
+  <h2 class="sh rev">What I <em>build</em><br>in the lab.</h2>
+  <p class="lead rev">Engineering NIR-II active conjugated polymer nanoparticles for cancer imaging and image-guided intervention.</p>
+  <div class="r-grid rev">
+    <div class="rc"><div class="rn">01 — Materials</div><div class="rt">Conjugated Polymer Nanoparticles</div><p class="rb">Synthesizing donor-acceptor CPNs with DPP and TIG backbones engineered for exceptional NIR-II brightness and photostability.</p></div>
+    <div class="rc"><div class="rn">02 — Application</div><div class="rt">Image-Guided Cancer Interventions</div><p class="rb">Applying NIR-II CPNs to in vivo tumor delineation, lymph node mapping, and fluorescence-guided surgery.</p></div>
+    <div class="rc"><div class="rn">03 — Design</div><div class="rt">Multivariable Nanoparticle Design</div><p class="rb">Tuning backbone planarity, molecular weight, and polymer-matrix composition to decode structure–brightness relationships.</p></div>
+    <div class="rc"><div class="rn">04 — Physics</div><div class="rt">Photophysics &amp; Quantum Yield</div><p class="rb">Investigating aggregation-enhanced emission to maximize the brightness product ε × Φ in the NIR-II window.</p></div>
+    <div class="rc"><div class="rn">05 — Engineering</div><div class="rt">Surface Bioengineering</div><p class="rb">Functionalizing CPN surfaces with DSPE-PEG for aqueous stability and selective tumor-targeted delivery.</p></div>
+    <div class="rc"><div class="rn">06 — Spectroscopy</div><div class="rt">NIR-II Optical Characterization</div><p class="rb">Characterizing CPN photophysical properties using UV-Vis-NIR spectroscopy, fluorescence spectroscopy, and time-resolved measurements.</p></div>
+  </div>
+</section>
+
+<hr class="sdiv">
+
+<!-- PUBLICATIONS -->
+<section class="sec" id="publications">
+  <div class="lbl">Publications</div>
+  <h2 class="sh rev">Selected <em>works.</em></h2>
+  <div class="pub-list rev">
+    <div class="prow">
+      <div class="pyr">2025</div>
+      <div><div class="pt">Multivariable Design of a Minimalist Conjugated Polymer Nanoparticle with Bright NIR-II Emission</div><div class="pa"><strong>N. Gill</strong>, R. Posey, B. Alfaro, H. Garza, J. Tran, K. M. Mahmud, A. C. Fritz, T. A. Oyshi, I. Srivastava, U. Bickel, J. Tropp</div><div class="pj">Advanced Optical Materials · 2025</div></div>
+      <div class="pbadge">Journal</div>
+    </div>
+    <div class="prow">
+      <div class="pyr">2025</div>
+      <div><div class="pt">Tuning the Structure of Thienoisoindigo (TIG) Copolymers to Afford Bright Near-Infrared Emission for Bioimaging Through Aggregation-Enhanced Emission</div><div class="pa">R. Posey, <strong>N. Gill</strong>, D. Fernandez, L. G. F. Dos Santos, H. Garza, J. Tran, B. Alfaro, N. Payne, T. A. Oyshi, C. Cashman, B. Salinas, I. Vasquez, A. Mdzinarishvili, I. Srivastava, U. Bickel, H. Lischka, J. Tropp</div><div class="pj">Journal of Materials Chemistry B · 2025, 13, 12918</div></div>
+      <div class="pbadge">Journal</div>
+    </div>
+    <div class="prow">
+      <div class="pyr">2024</div>
+      <div><div class="pt">Rational Design of NIR-II Emitting Conjugated Polymer Derived Nanoparticles for Image-Guided Cancer Interventions</div><div class="pa"><strong>N. Gill</strong>, I. Srivastava, J. Tropp</div><div class="pj">Advanced Healthcare Materials · 2024, 13(26), e2401297</div></div>
+      <div class="pbadge">Review</div>
+    </div>
+  </div>
+  <div style="margin-top:2rem"><a href="https://scholar.google.com/citations?user=nO1sUjMAAAAJ&hl=en" target="_blank" class="btn bg" style="font-size:.85rem">View All on Google Scholar ↗</a></div>
+</section>
+
+<hr class="sdiv">
+
+<!-- CV -->
+<section class="sec" id="cv">
+  <div class="lbl">Curriculum Vitae</div>
+  <h2 class="sh rev">Background &amp; <em>expertise.</em></h2>
+  <div class="cv-grid rev">
+    <div>
+      <div class="cvb"><div class="cvbt">Education</div>
+        <div class="cve"><div class="cvet">PhD, Chemistry</div><div class="cves">Texas Tech University · Tropp Lab · Advisor: Prof. Joshua Tropp</div><div class="cved">Aug 2023 — Present (2nd Year)</div></div>
+
+      </div>
+      <div class="cvb"><div class="cvbt">Awards &amp; Honors</div>
+        <div class="cve"><div class="cvet">Best Poster — Cross-Disciplinary Award</div><div class="cves">Texas Tech University</div></div>
+        <div class="cve"><div class="cvet">Ginny Shen Lin Endowed Scholarship</div><div class="cves">Texas Tech University</div></div>
+        <div class="cve"><div class="cvet">Ming Sun Family Graduate Research Award</div><div class="cves">Texas Tech University</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="cvb"><div class="cvbt">Research Experience</div>
+        <div class="cve"><div class="cvet">Graduate Research Assistant</div><div class="cves">Tropp Lab · TTU Chemistry &amp; Biochemistry · NIR-II bioimaging with conjugated polymer nanoparticles</div><div class="cved">Aug 2023 — Present</div></div>
+
+      </div>
+      <div class="cvb"><div class="cvbt">Technical Skills</div>
+        <div class="chips">
+          <span class="chip">Polymer synthesis</span><span class="chip">Nanoparticle formulation</span><span class="chip">NIR-II fluorescence imaging</span><span class="chip">Photoacoustic imaging</span><span class="chip">In vivo mouse imaging</span><span class="chip">DLS &amp; TEM</span><span class="chip">UV-Vis-NIR spectroscopy</span><span class="chip">Electrochemistry</span><span class="chip">Python / data analysis</span><span class="chip">Schlenk technique</span><span class="chip">HPLC / GPC</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="sdiv">
+
+<!-- CONTACT -->
+<section class="sec" id="contact">
+  <div class="lbl">Get In Touch</div>
+  <h2 class="sh rev">Let's <em>connect.</em></h2>
+  <div class="con-grid rev">
+    <div>
+      <p style="color:var(--m2);line-height:1.9;margin-bottom:2rem;font-size:1rem">Open to conversations about NIR-II bioimaging, conjugated polymer design, collaborations, or grad school life at TTU. Drop me a line!</p>
+      <div class="clinks">
+        <a href="mailto:ni@ttu.edu" class="clink"><div class="cico">✉</div><div style="flex:1"><div class="clbl">Email</div><div class="cval">ni@ttu.edu</div></div><div class="carr">→</div></a>
+        <a href="https://scholar.google.com/citations?user=nO1sUjMAAAAJ&hl=en" target="_blank" class="clink"><div class="cico">📚</div><div style="flex:1"><div class="clbl">Google Scholar</div><div class="cval">Nikita Gill · Publications</div></div><div class="carr">↗</div></a>
+        <a href="https://www.linkedin.com/in/nikita-gill-08b230218/" target="_blank" class="clink"><div class="cico">💼</div><div style="flex:1"><div class="clbl">LinkedIn</div><div class="cval">nikita-gill-08b230218</div></div><div class="carr">↗</div></a>
+        <a href="https://www.depts.ttu.edu/chemistry/Research/Tropp/" target="_blank" class="clink"><div class="cico">🔬</div><div style="flex:1"><div class="clbl">Lab Website</div><div class="cval">Tropp Lab · TTU Chemistry</div></div><div class="carr">↗</div></a>
+      </div>
+    </div>
+    <div class="cf">
+      <div><label>Your Name</label><input type="text" placeholder="Jane Smith"></div>
+      <div><label>Email</label><input type="email" placeholder="jane@university.edu"></div>
+      <div><label>Message</label><textarea rows="5" placeholder="Hi Nikita, I'd love to discuss..."></textarea></div>
+      <button class="btn bp" style="width:100%;justify-content:center;cursor:pointer" onclick="alert('Connect to Formspree or Netlify Forms when deploying!')">Send Message →</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>© 2025 Nikita Gill · PhD Candidate · Dept. of Chemistry &amp; Biochemistry · Texas Tech University, Lubbock TX · <a href="mailto:ni@ttu.edu" style="color:var(--nir);text-decoration:none">ni@ttu.edu</a></p>
+  <div class="fbadge"><div class="fbdot"></div>Open to collaborations</div>
+</footer>
+
+<script>
+// ═══════════════════════════════════════════════════
+// CURSOR + COMPANION
+// ═══════════════════════════════════════════════════
+const dot = document.getElementById('curDot');
+const comp = document.getElementById('companion');
+const speech = document.getElementById('speech');
+const mouthEl = document.getElementById('companion-mouth');
+const eyeLPupil = document.getElementById('eye-l-pupil');
+const eyeRPupil = document.getElementById('eye-r-pupil');
+const blinkL = document.getElementById('blink-el');
+const blinkR = document.getElementById('blink-er');
+
+let mx=innerWidth/2, my=innerHeight/2;
+let cx=mx, cy=my;
+let compX=mx, compY=my;
+let section='idle';
+
+const SPEECH_LINES = {
+  idle: ["Thinking about CPNs... 🤔","So many polymers, so little time!","1000–1700 nm is my happy place ✨","TTU Red Raiders! 🤘","Tea break ☕","Glasses check ✓"],
+  working: ["Synthesizing! ⚗️","Stir, stir, stir...","DPP backbone engaged!","This polymer is perfect 🧪","TIG copolymer loading...","Nanoprecipitation time!"],
+  excited: ["NIR-II glow!! 🌟","Cancer cell detected!","ε × Φ = MAXIMUM 💥","Paper incoming!","We found it!!!","BRIGHT EMISSION! ✨"]
+};
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  dot.style.left = mx+'px'; dot.style.top = my+'px';
+});
+
+// smooth companion follow
+function updateComp() {
+  cx += (mx - cx) * 0.09;
+  cy += (my - cy) * 0.09;
+  comp.style.left = cx + 'px';
+  comp.style.top  = cy + 'px';
+
+  // eye tracking (pupils follow cursor within small range)
+  const eyeOffset = 3;
+  const lx = 42, ly = 40, rx = 68, ry = 40;
+  const compRect = comp.getBoundingClientRect();
+  const compCX = compRect.left + compRect.width / 2;
+  const compCY = compRect.top  + compRect.height * 0.35;
+  const dx = mx - compCX, dy = my - compCY;
+  const dist = Math.sqrt(dx*dx+dy*dy) || 1;
+  const px = (dx/dist)*eyeOffset, py = (dy/dist)*eyeOffset;
+  eyeLPupil.setAttribute('cx', 39 + px);
+  eyeLPupil.setAttribute('cy', 37 + py);
+  eyeRPupil.setAttribute('cx', 65 + px);
+  eyeRPupil.setAttribute('cy', 37 + py);
+
+  requestAnimationFrame(updateComp);
+}
+updateComp();
+
+// BLINK
+function doBlink(){
+  [blinkL, blinkR].forEach(el=>{
+    el.animate([{ry:0},{ry:11},{ry:0}],{duration:180,easing:'ease-in-out'}).onfinish=null;
+  });
+  blinkL.setAttribute('ry', 0);
+  blinkR.setAttribute('ry', 0);
+  // manually animate via keyframes
+  let t=0;
+  const bAnim = setInterval(()=>{
+    t+=16;
+    const progress = Math.sin(t/180*Math.PI);
+    const ry = Math.max(0, progress*11);
+    blinkL.setAttribute('ry', ry);
+    blinkR.setAttribute('ry', ry);
+    if(t>=180){ clearInterval(bAnim); blinkL.setAttribute('ry',0); blinkR.setAttribute('ry',0); }
+  },16);
+  // next blink
+  setTimeout(doBlink, 2500 + Math.random()*3000);
+}
+setTimeout(doBlink, 1500);
+
+// SPEECH BUBBLE
+let talkTimeout;
+function showSpeech(state){
+  const lines = SPEECH_LINES[state] || SPEECH_LINES.idle;
+  speech.textContent = lines[Math.floor(Math.random()*lines.length)];
+  comp.classList.add('talking');
+  clearTimeout(talkTimeout);
+  talkTimeout = setTimeout(()=>comp.classList.remove('talking'), 2800);
+}
+
+// State based on scroll position
+window.addEventListener('scroll', ()=>{
+  const sy = scrollY;
+  const h = innerHeight;
+  if(sy < h*0.8){ setCompState('idle'); }
+  else if(sy < h*2){ setCompState('working'); }
+  else { setCompState('excited'); }
+});
+
+let lastState = '';
+function setCompState(s){
+  if(s===lastState) return;
+  lastState = s;
+  comp.className = s;
+  showSpeech(s);
+}
+
+// Random speech while idle
+setInterval(()=>{
+  if(Math.random()<0.3) showSpeech(lastState||'idle');
+}, 5000);
+
+// Excited on hover over interactive elements
+document.querySelectorAll('a,button,.fcard,.rc,.prow').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{
+    comp.classList.add('excited');
+    showSpeech('excited');
+  });
+  el.addEventListener('mouseleave',()=>{
+    comp.classList.remove('excited');
+  });
+});
+
+// ═══════════════════════════════════════════════════
+// 3D PARALLAX HERO
+// ═══════════════════════════════════════════════════
+const hero3d = document.getElementById('hero3d');
+document.getElementById('hero').addEventListener('mousemove', e=>{
+  const r = document.getElementById('hero').getBoundingClientRect();
+  const x = ((e.clientX - r.left)/r.width  - 0.5) * 22;
+  const y = ((e.clientY - r.top )/r.height - 0.5) * 22;
+  hero3d.style.transform = `perspective(1200px) rotateY(${x}deg) rotateX(${-y}deg) translateZ(0)`;
+});
+document.getElementById('hero').addEventListener('mouseleave',()=>{
+  hero3d.style.transform = '';
+});
+
+// ═══════════════════════════════════════════════════
+// ANIMATED RESEARCH SCENE — Canvas
+// ═══════════════════════════════════════════════════
+const canvas = document.getElementById('sceneCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas(){
+  canvas.width  = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight || 500;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+let sceneIdx = 0;
+let sceneProg = 0; // 0..1
+let paused = false;
+let sceneRAF;
+
+const SCENES = [
+  { label:'Step 1 of 5 — Polymer Synthesis', draw: drawSynthesis },
+  { label:'Step 2 of 5 — Nanoprecipitation', draw: drawNano },
+  { label:'Step 3 of 5 — PEG Surface Coating', draw: drawPEG },
+  { label:'Step 4 of 5 — In Vivo Delivery', draw: drawDelivery },
+  { label:'Step 5 of 5 — NIR-II Imaging & Detection', draw: drawImaging },
+];
+
+// Build step dots
+const dotsEl = document.getElementById('stepDots');
+SCENES.forEach((_,i)=>{
+  const d = document.createElement('div');
+  d.className = 'scene-dot'+(i===0?' active':'');
+  d.onclick = ()=>goScene(i);
+  dotsEl.appendChild(d);
+});
+
+function updateDots(){
+  dotsEl.querySelectorAll('.scene-dot').forEach((d,i)=>d.classList.toggle('active',i===sceneIdx));
+  document.getElementById('stepLabel').textContent = SCENES[sceneIdx].label;
+}
+
+function goScene(i){ sceneIdx=i; sceneProg=0; updateDots(); }
+function nextScene(){ goScene((sceneIdx+1)%SCENES.length); }
+function prevScene(){ goScene((sceneIdx-1+SCENES.length)%SCENES.length); }
+function togglePause(){ paused=!paused; document.getElementById('pauseBtn').textContent=paused?'▶ Play':'⏸ Pause'; }
+
+// ── SCENE DRAWING FUNCTIONS ──
+
+// Shared helpers
+function lerp(a,b,t){ return a+(b-a)*t; }
+function easeInOut(t){ return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2; }
+function circle(x,y,r,fill,stroke,sw=2){ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke();} }
+function glowCircle(x,y,r,color,glow=20){
+  ctx.shadowColor=color; ctx.shadowBlur=glow;
+  circle(x,y,r,color);
+  ctx.shadowBlur=0;
+}
+function text(str,x,y,size=14,color='rgba(238,238,248,0.8)',align='center',font='DM Sans'){
+  ctx.font=`${size}px "${font}", sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(str,x,y);
+}
+function monoText(str,x,y,size=12,color='rgba(0,255,204,0.8)'){
+  ctx.font=`${size}px "Space Mono", monospace`;ctx.fillStyle=color;ctx.textAlign='center';ctx.fillText(str,x,y);
+}
+function bg(){
+  ctx.fillStyle='#08081a';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+function grid(){
+  ctx.strokeStyle='rgba(255,255,255,0.03)';ctx.lineWidth=1;
+  const s=40;
+  for(let x=0;x<canvas.width;x+=s){ ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke(); }
+  for(let y=0;y<canvas.height;y+=s){ ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke(); }
+}
+
+// Anime Nikki helper (mini, for scenes)
+function drawMiniNikki(x,y,scale=1,armAngle=0,excited=false){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(scale,scale);
+  if(excited){ ctx.translate(0, -Math.sin(Date.now()/200)*4); }
+
+  // lab coat body
+  ctx.fillStyle='#ccd8ea';
+  ctx.beginPath();ctx.ellipse(0,30,18,22,0,0,Math.PI*2);ctx.fill();
+  // right arm (animated)
+  ctx.save();ctx.translate(18,20);ctx.rotate(armAngle);
+  ctx.fillStyle='#b8c8d8';
+  ctx.fillRect(0,-4,18,8);
+  ctx.restore();
+  // left arm
+  ctx.fillStyle='#b8c8d8';
+  ctx.fillRect(-36,16,18,8);
+  // head
+  ctx.fillStyle='#f5c5a3';
+  ctx.beginPath();ctx.ellipse(0,-8,16,18,0,0,Math.PI*2);ctx.fill();
+  // hair
+  ctx.fillStyle='#1a0f08';
+  ctx.beginPath();ctx.ellipse(0,-16,16,10,0,Math.PI,Math.PI*2);ctx.fill();
+  ctx.fillRect(-14,-16,4,30);ctx.fillRect(10,-16,4,30);
+  // glasses
+  ctx.strokeStyle='#111';ctx.lineWidth=1.5;
+  ctx.strokeRect(-14,-11,12,9);ctx.strokeRect(2,-11,12,9);
+  ctx.beginPath();ctx.moveTo(-2,-7);ctx.lineTo(2,-7);ctx.stroke();
+  // eyes
+  ctx.fillStyle='#1a0a3a';
+  ctx.beginPath();ctx.ellipse(-8,-7,4,5,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(8,-7,4,5,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='white';
+  ctx.beginPath();ctx.arc(-10,-9,1.5,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(6,-9,1.5,0,Math.PI*2);ctx.fill();
+  // smile
+  ctx.strokeStyle='#c8756a';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(0,2,6,0.2,Math.PI-0.2);ctx.stroke();
+  // blush
+  ctx.fillStyle='rgba(255,144,144,0.3)';
+  ctx.beginPath();ctx.ellipse(-14,0,5,3,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(14,0,5,3,0,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+// SCENE 1: Polymer synthesis — two SEPARATE projects (DPP and TIG), each in own flask
+let synthParticles=[];
+function initSynth(){ synthParticles=[]; for(let i=0;i<20;i++) synthParticles.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,r:2+Math.random()*4,vx:(Math.random()-.5)*0.5,vy:(Math.random()-.5)*0.5,color:['#00ffcc','#b06cff','#ffd166'][Math.floor(Math.random()*3)]}); }
+function drawFlask(fx,fy,color,label,sublabel,t,offset=0){
+  // flask body
+  ctx.shadowColor=color;ctx.shadowBlur=12;
+  ctx.strokeStyle=color+'99';ctx.lineWidth=2.5;
+  ctx.fillStyle=color+'14';
+  ctx.beginPath();ctx.ellipse(fx,fy+10,50,60,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  // neck
+  ctx.fillStyle=color+'22';ctx.strokeStyle=color+'88';ctx.lineWidth=2;
+  ctx.fillRect(fx-11,fy-82,22,50);ctx.strokeRect(fx-11,fy-82,22,50);
+  ctx.shadowBlur=0;
+  // label
+  ctx.shadowColor=color;ctx.shadowBlur=14;
+  monoText(label,fx,fy+12,17,color);
+  monoText(sublabel,fx,fy+32,10,color+'aa');
+  ctx.shadowBlur=0;
+  // bubbles
+  for(let i=0;i<5;i++){
+    const by=fy+25-((t*55+i*22+offset)%55);
+    circle(fx+Math.sin(i*1.4)*18,by,3+Math.sin(t*3+i)*1.5,color+'44',color+'99',1);
+  }
+  // polymer chain forming below label
+  const chainP=Math.min(t*2,1);
+  for(let i=0;i<Math.round(chainP*8);i++){
+    const bx=fx-70+i*18,by=fy+80;
+    ctx.shadowColor=color;ctx.shadowBlur=10;
+    circle(bx,by,7,color+'44',color,2);
+    if(i>0){ctx.strokeStyle=color+'66';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx-11,by);ctx.lineTo(bx-7,by);ctx.stroke();}
+  }
+  ctx.shadowBlur=0;
+}
+function drawSynthesis(t){
+  bg();grid();
+  const W=canvas.width,H=canvas.height;
+
+  // dividing line — two separate projects
+  ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=1;ctx.setLineDash([6,8]);
+  ctx.beginPath();ctx.moveTo(W/2,H*0.08);ctx.lineTo(W/2,H*0.95);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // PROJECT 1 — DPP (left half)
+  ctx.globalAlpha=1;
+  text('Project 1',W*0.25,H*0.1,13,'rgba(0,255,204,0.5)');
+  drawFlask(W*0.25,H*0.55,'#00ffcc','DPP','polymer',t,0);
+  // DPP chain label
+  const dp=Math.min(t*2,1);
+  if(dp>0.3){
+    ctx.globalAlpha=Math.min((dp-0.3)*3,1);
+    text('DPP-based conjugated polymer',W*0.25,H*0.82,12,'rgba(0,255,204,0.75)');
+    ctx.globalAlpha=1;
+  }
+
+  // PROJECT 2 — TIG (right half)
+  text('Project 2',W*0.75,H*0.1,13,'rgba(176,108,255,0.5)');
+  drawFlask(W*0.75,H*0.55,'#b06cff','TIG','copolymer',t,15);
+  const tp=Math.min(t*2,1);
+  if(tp>0.3){
+    ctx.globalAlpha=Math.min((tp-0.3)*3,1);
+    text('TIG-based conjugated polymer',W*0.75,H*0.82,12,'rgba(176,108,255,0.75)');
+    ctx.globalAlpha=1;
+  }
+
+  // "separate projects" label fades in
+  if(t>0.55){
+    ctx.globalAlpha=Math.min((t-0.55)*4,1);
+    monoText('Two independent polymer systems',W/2,H*0.93,11,'rgba(255,255,255,0.4)');
+    ctx.globalAlpha=1;
+  }
+
+  // Nikki stirring centre-bottom
+  drawMiniNikki(W*0.5,H*0.72,1.25,Math.sin(t*4)*0.6,false);
+  text('Synthesizing under N₂, high temp...',W*0.5,H*0.72+62,12,'rgba(238,238,248,0.55)');
+
+  // floating particles
+  synthParticles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>W)p.vx*=-1;
+    if(p.y<0||p.y>H)p.vy*=-1;
+    ctx.globalAlpha=0.35;
+    glowCircle(p.x,p.y,p.r,p.color,8);
+    ctx.globalAlpha=1;
+  });
+
+  text('01 — Polymer Synthesis',W/2,30,14,'rgba(0,255,204,0.7)');
+}
+
+// SCENE 2: Nanoprecipitation
+let nanoDroplets=[];
+function initNano(){ nanoDroplets=[]; }
+function drawNano(t){
+  bg();grid();
+  const W=canvas.width,H=canvas.height;
+  const p=easeInOut(Math.min(t,1));
+
+  // Water vial (right)
+  ctx.fillStyle='rgba(30,80,180,0.12)';ctx.strokeStyle='rgba(80,140,255,0.5)';ctx.lineWidth=2;
+  ctx.fillRect(W*0.62,H*0.2,W*0.2,H*0.6);ctx.strokeRect(W*0.62,H*0.2,W*0.2,H*0.6);
+  monoText('Aqueous Buffer',W*0.72,H*0.18,11,'rgba(80,140,255,0.8)');
+
+  // THF syringe (left)
+  ctx.fillStyle='rgba(0,255,204,0.1)';ctx.strokeStyle='rgba(0,255,204,0.4)';ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.roundRect?ctx.roundRect(W*0.1,H*0.35,W*0.22,H*0.14,8):ctx.rect(W*0.1,H*0.35,W*0.22,H*0.14);
+  ctx.fill();ctx.stroke();
+  monoText('THF + Polymer',W*0.21,H*0.33,10,'rgba(0,255,204,0.7)');
+  // plunger
+  const plungerX=lerp(W*0.1,W*0.29,Math.min(t*0.7,1));
+  ctx.fillStyle='rgba(0,255,204,0.4)';
+  ctx.fillRect(W*0.1,H*0.355,plungerX-W*0.1,H*0.13);
+
+  // droplets falling into water
+  if(t>0.3){
+    const dCount=Math.round(Math.min((t-0.3)*15,10));
+    for(let i=0;i<dCount;i++){
+      const progress=(t*2+i*0.3)%1;
+      const dx=W*0.62+20+Math.sin(i*2.3)*30;
+      const dy=H*0.2+progress*H*0.5;
+      const alpha=1-progress*0.5;
+      ctx.globalAlpha=alpha;
+      // droplet (THF/polymer)
+      ctx.fillStyle='rgba(0,255,204,0.6)';
+      ctx.beginPath();ctx.ellipse(dx,dy,6,9,0,0,Math.PI*2);ctx.fill();
+      // ripple on entry
+      if(progress>0.9){
+        ctx.strokeStyle='rgba(0,255,204,0.4)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.arc(dx,H*0.68,(progress-0.9)*60,0,Math.PI*2);ctx.stroke();
+      }
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // CPN forming
+  if(t>0.6){
+    const numCPN=Math.round((t-0.6)*3*20);
+    for(let i=0;i<Math.min(numCPN,20);i++){
+      const angle=(i/20)*Math.PI*2;
+      const r=60+Math.sin(t+i)*10;
+      const cx2=W*0.72+Math.cos(angle)*r*0.6;
+      const cy2=H*0.55+Math.sin(angle)*r*0.3;
+      const alpha=(t-0.6)*2.5;
+      ctx.globalAlpha=Math.min(alpha,0.9);
+      const sz=4+Math.sin(t*2+i)*2;
+      ctx.shadowColor='#b06cff';ctx.shadowBlur=12;
+      circle(cx2,cy2,sz,'rgba(176,108,255,0.7)','rgba(176,108,255,0.9)',1.5);
+      ctx.shadowBlur=0;
+    }
+    ctx.globalAlpha=1;
+    // label
+    const lp=Math.min((t-0.7)*3,1);
+    ctx.globalAlpha=lp;
+    monoText('CPN forming!',W*0.72,H*0.35,14,'#b06cff');
+    ctx.globalAlpha=1;
+  }
+
+  // Nikki with syringe pose
+  drawMiniNikki(W*0.33,H*0.72,1.3,-0.8);
+  text('Injecting THF solution dropwise...',W*0.33,H*0.72+65,12,'rgba(238,238,248,0.6)');
+
+  text('02 — Nanoprecipitation',W/2,30,14,'rgba(0,255,204,0.7)');
+}
+
+// SCENE 3: PEG coating
+function drawPEG(t){
+  bg();grid();
+  const W=canvas.width,H=canvas.height;
+  const cx2=W/2,cy2=H/2-20;
+  const r=75;
+
+  // CPN core
+  ctx.shadowColor='#b06cff';ctx.shadowBlur=30;
+  circle(cx2,cy2,r,'rgba(100,40,200,0.6)','rgba(176,108,255,0.8)',3);
+  ctx.shadowBlur=0;
+  monoText('CPN Core',cx2,cy2+5,13,'rgba(192,132,252,0.9)');
+
+  // PEG chains growing
+  const numChains=24;
+  const chainLen=70*Math.min(t*2,1);
+  for(let i=0;i<numChains;i++){
+    const angle=(i/numChains)*Math.PI*2;
+    const bx=cx2+Math.cos(angle)*r;
+    const by=cy2+Math.sin(angle)*r;
+    const ex=cx2+Math.cos(angle)*(r+chainLen);
+    const ey=cy2+Math.sin(angle)*(r+chainLen);
+    // wavy PEG chain
+    ctx.strokeStyle='rgba(52,211,153,0.7)';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(bx,by);
+    const segs=6;
+    for(let s=1;s<=segs;s++){
+      const lt=s/segs;
+      const lx=lerp(bx,ex,lt);
+      const ly=lerp(by,ey,lt);
+      const wave=Math.sin(t*3+i+s)*6*(1-lt);
+      ctx.lineTo(lx+Math.cos(angle+Math.PI/2)*wave,ly+Math.sin(angle+Math.PI/2)*wave);
+    }
+    ctx.stroke();
+    // PEG end ball
+    if(chainLen>10){
+      ctx.shadowColor='#34d399';ctx.shadowBlur=8;
+      circle(ex,ey,5,'rgba(52,211,153,0.8)');
+      ctx.shadowBlur=0;
+    }
+  }
+
+  // DSPE label
+  if(t>0.5){
+    ctx.globalAlpha=Math.min((t-0.5)*3,1);
+    monoText('DSPE-PEG2k',cx2,cy2+r+chainLen+22,13,'rgba(52,211,153,0.9)');
+    monoText('Stabilizing coating',cx2,cy2+r+chainLen+40,10,'rgba(52,211,153,0.6)');
+    ctx.globalAlpha=1;
+  }
+
+  // rotating orbit
+  const ot=t*2;
+  for(let i=0;i<8;i++){
+    const a=ot+i*(Math.PI*2/8);
+    const ox=cx2+Math.cos(a)*(r+chainLen+20);
+    const oy=cy2+Math.sin(a)*(r+chainLen+20);
+    circle(ox,oy,4,'rgba(52,211,153,0.4)');
+  }
+
+  drawMiniNikki(W*0.15,H*0.75,1.2,Math.sin(t*2)*0.4,t>0.8);
+  if(t>0.8){ text('Biocompatible! 🎉',W*0.15,H*0.75+60,12,'rgba(52,211,153,0.8)'); }
+  else{ text('Coating with PEG...',W*0.15,H*0.75+60,12,'rgba(238,238,248,0.6)'); }
+
+  text('03 — PEG Surface Coating',W/2,30,14,'rgba(0,255,204,0.7)');
+}
+
+// SCENE 4: In vivo delivery — bloodstream
+let bloodCells=[];
+function initDelivery(){
+  bloodCells=[];
+  const W=canvas.width,H=canvas.height;
+  for(let i=0;i<30;i++) bloodCells.push({x:Math.random()*W,y:H*0.3+Math.random()*H*0.4,vx:1.5+Math.random()*2,vy:0,phase:Math.random()*Math.PI*2});
+}
+function drawDelivery(t){
+  bg();grid();
+  const W=canvas.width,H=canvas.height;
+
+  // blood vessel
+  const vesselY=H/2;
+  const gradient=ctx.createLinearGradient(0,vesselY-50,0,vesselY+50);
+  gradient.addColorStop(0,'rgba(140,20,40,0.0)');
+  gradient.addColorStop(0.5,'rgba(140,20,40,0.25)');
+  gradient.addColorStop(1,'rgba(140,20,40,0.0)');
+  ctx.fillStyle=gradient;ctx.fillRect(0,vesselY-60,W,120);
+  ctx.strokeStyle='rgba(200,40,60,0.35)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,vesselY-60);ctx.lineTo(W,vesselY-60);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,vesselY+60);ctx.lineTo(W,vesselY+60);ctx.stroke();
+  monoText('Bloodstream',W/2,vesselY-70,11,'rgba(200,80,80,0.7)');
+
+  // red blood cells moving
+  bloodCells.forEach(c=>{
+    c.x+=c.vx;
+    if(c.x>W+20) c.x=-20;
+    const yWave=Math.sin(t*2+c.phase)*15;
+    ctx.fillStyle='rgba(200,40,60,0.4)';ctx.strokeStyle='rgba(220,60,80,0.6)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.ellipse(c.x,vesselY+yWave,12,8,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  });
+
+  // CPN nanoparticle travelling
+  const cpnX=lerp(-30,W*0.72,Math.min(t*1.1,1));
+  const cpnY=vesselY+Math.sin(t*3)*20;
+  ctx.shadowColor='#b06cff';ctx.shadowBlur=25;
+  circle(cpnX,cpnY,14,'rgba(100,40,200,0.9)','rgba(176,108,255,0.9)',2.5);
+  monoText('CPN',cpnX,cpnY+5,10,'rgba(255,255,255,0.9)');
+  ctx.shadowBlur=0;
+  // PEG halo
+  ctx.strokeStyle='rgba(52,211,153,0.4)';ctx.lineWidth=2;
+  ctx.setLineDash([3,5]);
+  ctx.beginPath();ctx.arc(cpnX,cpnY,22,0,Math.PI*2);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Tumor (right)
+  const tumorA=Math.min(Math.max((t-0.4)*3,0),1);
+  ctx.globalAlpha=tumorA;
+  const tx2=W*0.82,ty2=vesselY+20;
+  ctx.fillStyle='rgba(255,77,122,0.15)';ctx.strokeStyle='rgba(255,77,122,0.5)';ctx.lineWidth=2.5;
+  ctx.beginPath();
+  for(let i=0;i<12;i++){
+    const a=(i/12)*Math.PI*2;
+    const rr=45+Math.sin(a*3+t)*8;
+    i===0?ctx.moveTo(tx2+Math.cos(a)*rr,ty2+Math.sin(a)*rr):ctx.lineTo(tx2+Math.cos(a)*rr,ty2+Math.sin(a)*rr);
+  }
+  ctx.closePath();ctx.fill();ctx.stroke();
+  monoText('TUMOR',tx2,ty2+5,12,'rgba(255,77,122,0.9)');
+  ctx.globalAlpha=1;
+
+  // EPR arrows when CPN arrives
+  if(t>0.8){
+    const eprA=Math.min((t-0.8)*5,1);
+    ctx.globalAlpha=eprA;
+    for(let i=0;i<6;i++){
+      const a=(i/6)*Math.PI*2;
+      const sx=tx2+Math.cos(a)*65;
+      const sy=ty2+Math.sin(a)*50;
+      ctx.strokeStyle='rgba(0,255,204,0.6)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(tx2+Math.cos(a)*48,ty2+Math.sin(a)*38);ctx.stroke();
+    }
+    monoText('EPR effect!',tx2,ty2+65,11,'rgba(0,255,204,0.8)');
+    ctx.globalAlpha=1;
+  }
+
+  drawMiniNikki(W*0.12,H*0.82,1.2,Math.sin(t*3)*0.3);
+  text('Targeting tumor via EPR effect...',W*0.12,H*0.82+65,11,'rgba(238,238,248,0.6)');
+
+  text('04 — In Vivo Delivery',W/2,30,14,'rgba(0,255,204,0.7)');
+}
+
+// SCENE 5: NIR-II Imaging — the big reveal
+function drawImaging(t){
+  bg();grid();
+  const W=canvas.width,H=canvas.height;
+  const cx2=W/2,cy2=H/2;
+
+  // Tissue cross-section background
+  const tissueGrad=ctx.createRadialGradient(cx2,cy2,0,cx2,cy2,200);
+  tissueGrad.addColorStop(0,'rgba(60,20,80,0.4)');
+  tissueGrad.addColorStop(1,'rgba(20,10,40,0.1)');
+  ctx.fillStyle=tissueGrad;ctx.fillRect(0,0,W,H);
+
+  // tissue texture
+  for(let i=0;i<50;i++){
+    ctx.fillStyle=`rgba(80,40,100,${0.05+Math.random()*0.05})`;
+    ctx.beginPath();ctx.arc(Math.random()*W,Math.random()*H,10+Math.random()*20,0,Math.PI*2);ctx.fill();
+  }
+
+  // NIR laser beam (entering from left)
+  const beamA=Math.min(t*3,1);
+  const beamGrad=ctx.createLinearGradient(0,cy2,W,cy2);
+  beamGrad.addColorStop(0,'rgba(255,50,50,0.0)');
+  beamGrad.addColorStop(0.1,'rgba(255,50,50,0.6)');
+  beamGrad.addColorStop(0.5,'rgba(255,50,50,0.2)');
+  beamGrad.addColorStop(1,'rgba(255,50,50,0.0)');
+  ctx.globalAlpha=beamA;
+  ctx.fillStyle=beamGrad;ctx.fillRect(0,cy2-8,W,16);
+  ctx.shadowColor='rgba(255,80,80,0.8)';ctx.shadowBlur=20;
+  ctx.fillRect(0,cy2-3,W*0.45,6);
+  ctx.shadowBlur=0;
+  monoText('808nm Excitation Laser',W*0.2,cy2-20,10,'rgba(255,100,100,0.8)');
+  ctx.globalAlpha=1;
+
+  // NIR-II emission glow from tumor (center)
+  const glowA=Math.min(Math.max((t-0.4)*2.5,0),1);
+  if(glowA>0){
+    ctx.globalAlpha=glowA;
+    // pulsing NIR-II glow
+    const pulse=0.7+Math.sin(t*8)*0.3;
+    for(let ring=5;ring>0;ring--){
+      const rr=ring*25*pulse;
+      const alpha=((6-ring)/6)*0.25*glowA;
+      ctx.fillStyle=`rgba(0,255,204,${alpha})`;
+      ctx.shadowColor='#00ffcc';ctx.shadowBlur=20;
+      ctx.beginPath();ctx.arc(cx2,cy2,rr,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=0;
+    }
+    // bright center
+    ctx.fillStyle='rgba(0,255,204,0.9)';ctx.shadowColor='#00ffcc';ctx.shadowBlur=40;
+    ctx.beginPath();ctx.arc(cx2,cy2,15,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.globalAlpha=1;
+
+    // emission label
+    const labelA=Math.min((t-0.6)*3,1);
+    ctx.globalAlpha=labelA;
+    monoText('NIR-II Emission',cx2,cy2-100,14,'#00ffcc');
+    monoText('1000-1700 nm',cx2,cy2-80,11,'rgba(0,255,204,0.7)');
+    // detection arrows
+    for(let i=0;i<8;i++){
+      const angle=(i/8)*Math.PI*2+t;
+      const sx=cx2+Math.cos(angle)*60;
+      const sy=cy2+Math.sin(angle)*60;
+      const ex=cx2+Math.cos(angle)*110;
+      const ey=cy2+Math.sin(angle)*110;
+      ctx.strokeStyle='rgba(0,255,204,0.5)';ctx.lineWidth=2;
+      ctx.shadowColor='#00ffcc';ctx.shadowBlur=6;
+      ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+      ctx.shadowBlur=0;
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // Camera/detector (right side)
+  if(t>0.3){
+    ctx.globalAlpha=Math.min((t-0.3)*3,1);
+    const camX=W*0.88,camY=cy2;
+    ctx.fillStyle='rgba(20,30,50,0.9)';ctx.strokeStyle='rgba(80,140,255,0.6)';ctx.lineWidth=2;
+    ctx.fillRect(camX-25,camY-35,50,70);ctx.strokeRect(camX-25,camY-35,50,70);
+    circle(camX,camY,18,'rgba(30,60,120,0.8)','rgba(80,140,255,0.6)',2);
+    circle(camX,camY,10,'rgba(50,100,200,0.6)');
+    monoText('InGaAs',camX,camY+50,9,'rgba(80,140,255,0.8)');
+    monoText('Detector',camX,camY+63,9,'rgba(80,140,255,0.8)');
+    ctx.globalAlpha=1;
+  }
+
+  // DETECTED! text flash
+  if(t>0.75){
+    const flashA=Math.min((t-0.75)*4,1)*Math.abs(Math.sin(t*6));
+    ctx.globalAlpha=flashA;
+    ctx.font='bold 28px "Space Mono",monospace';
+    ctx.fillStyle='#00ffcc';ctx.textAlign='center';
+    ctx.shadowColor='#00ffcc';ctx.shadowBlur=30;
+    ctx.fillText('TUMOR DETECTED! ✓',cx2,H*0.12);
+    ctx.shadowBlur=0;
+    ctx.globalAlpha=1;
+  }
+
+  // excited Nikki jumping
+  drawMiniNikki(W*0.08,H*0.8,1.3,Math.sin(t*8)*0.8,t>0.6);
+  const msg=t>0.7?'WE DID IT!! 🎉':'Detecting NIR-II signal...';
+  text(msg,W*0.08,H*0.8+65,12,t>0.7?'rgba(0,255,204,0.9)':'rgba(238,238,248,0.6)');
+
+  text('05 — NIR-II Imaging & Detection',W/2,30,14,'rgba(0,255,204,0.7)');
+}
+
+// init
+initSynth();
+initNano();
+initDelivery();
+
+// SCENE LOOP
+let lastTime=0;
+const SCENE_DUR=8000; // ms per scene
+let sceneStart=0;
+function sceneLoop(now){
+  if(!lastTime) lastTime=now;
+  const dt=(now-lastTime)/1000;
+  lastTime=now;
+
+  if(!paused){
+    sceneProg+=dt/8;
+    if(sceneProg>=1){ sceneProg=0; nextScene(); }
+  }
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  try{ SCENES[sceneIdx].draw(sceneProg); } catch(e){}
+  sceneRAF=requestAnimationFrame(sceneLoop);
+}
+requestAnimationFrame(sceneLoop);
+
+// ── SCROLL REVEAL ──
+const ro=new IntersectionObserver(entries=>{
+  entries.forEach((e,i)=>{if(e.isIntersecting){setTimeout(()=>e.target.classList.add('in'),i*70);ro.unobserve(e.target);}});
+},{threshold:.04});
+document.querySelectorAll('.rev').forEach(el=>ro.observe(el));
+
+// ── CONFETTI ──
+function confetti(x,y,n=14){
+  const cols=['#00ffcc','#b06cff','#ff4d7a','#ffd166','#60a5fa','#34d399'];
+  for(let i=0;i<n;i++){
+    const el=document.createElement('div');
+    el.className='confetti-piece';
+    const sz=6+Math.random()*8;
+    el.style.cssText=`left:${x}px;top:${y}px;background:${cols[i%cols.length]};width:${sz}px;height:${sz}px;border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${1.2+Math.random()*1.2}s;animation-delay:${Math.random()*.2}s`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),2500);
+  }
+}
+document.querySelectorAll('a,button').forEach(el=>{
+  el.addEventListener('click',e=>confetti(e.clientX,e.clientY,8));
+});
+
+// ── PARALLAX BLOBS ──
+document.addEventListener('mousemove',e=>{
+  const x=(e.clientX/innerWidth-.5)*40,y=(e.clientY/innerHeight-.5)*40;
+  document.querySelector('.a1').style.transform=`translate(${x*.5}px,${y*.5}px)`;
+  document.querySelector('.a2').style.transform=`translate(${-x*.3}px,${-y*.3}px)`;
+});
+</script>
+</body>
+</html>
